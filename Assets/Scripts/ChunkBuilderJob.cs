@@ -13,6 +13,7 @@ public struct ChunkBuilderJob : IJob
     [ReadOnly] public NativeArray<float4> blockFaceUVs;
     [ReadOnly] public NativeArray<float4> blockFaceColors;
     [ReadOnly] public NativeArray<int> blockMaterialIndices;
+    [ReadOnly] public NativeArray<WorldLayerData> worldLayers;
 
     public NativeArray<byte> voxelMap;
     public NativeArray<float3> vertices;
@@ -26,7 +27,7 @@ public struct ChunkBuilderJob : IJob
     {
         counter[0] = 0;
 
-        // 1. GENERATE VOXEL DATA
+        // 1. GENERATE VOXEL DATA USING CUMULATIVE LAYER STACK
         if (generateVoxels)
         {
             for (int x = 0; x < 16; x++)
@@ -36,10 +37,39 @@ public struct ChunkBuilderJob : IJob
                     int globalX = x + chunkGlobalPos.x;
                     int globalZ = z + chunkGlobalPos.y;
 
-                    for (int y = 0; y < 64; y++)
+                    int currentY = 0;
+                    for (int l = 0; l < worldLayers.Length; l++)
                     {
-                        byte blockID = GenerateBlockAtGlobal(globalX, y, globalZ);
-                        voxelMap[GetFlatIndex(x, y, z)] = blockID;
+                        WorldLayerData layer = worldLayers[l];
+
+                        int layerThickness = layer.baseThickness;
+                        if (layer.noiseAmplitude > 0f)
+                        {
+                            float noiseVal = noise.cnoise(new float2(
+                                globalX * layer.noiseScale + seed + (l * 1000f),
+                                globalZ * layer.noiseScale + seed + (l * 1000f)
+                            ));
+                            layerThickness = math.max(1, layer.baseThickness + (int)(noiseVal * layer.noiseAmplitude));
+                        }
+
+                        int startY = currentY;
+                        int endY = math.min(63, currentY + layerThickness);
+
+                        for (int y = startY; y <= endY; y++)
+                        {
+                            if (y < 64)
+                            {
+                                voxelMap[GetFlatIndex(x, y, z)] = layer.blockID;
+                            }
+                        }
+
+                        currentY = endY + 1;
+                        if (currentY >= 64) break;
+                    }
+
+                    for (int y = currentY; y < 64; y++)
+                    {
+                        voxelMap[GetFlatIndex(x, y, z)] = blockIDs.air;
                     }
                 }
             }
@@ -69,45 +99,31 @@ public struct ChunkBuilderJob : IJob
 
     private byte GenerateBlockAtGlobal(int globalX, int globalY, int globalZ)
     {
-        if (globalY <= 0) return blockIDs.bedrock;
-
-        float mMask = noise.cnoise(new float2(globalX * 0.006f + seed + 500, globalZ * 0.006f + seed + 500));
-        mMask = math.max(0f, mMask);
-        mMask = math.pow(mMask, 1.5f);
-
-        float hills = (noise.cnoise(new float2(globalX * 0.015f + seed, globalZ * 0.015f + seed)) + 1f) * 0.5f;
-        float mountainDetail = (noise.cnoise(new float2(globalX * 0.03f + seed + 200, globalZ * 0.03f + seed + 200)) + 1) * 0.5f;
-
-        int surfaceHeight = 20 + (int)(hills * 8f) + (int)(mountainDetail * 28f * mMask);
-        surfaceHeight = math.clamp(surfaceHeight, 5, 60);
-
-        if (globalY > surfaceHeight) return blockIDs.air;
-
-        if (globalY > 1 && globalY <= surfaceHeight)
+        int currentY = 0;
+        for (int l = 0; l < worldLayers.Length; l++)
         {
-            float cave1 = noise.cnoise(new float3(globalX * 0.03f + seed, globalY * 0.03f + seed, globalZ * 0.03f + seed));
-            float cave2 = noise.cnoise(new float3(globalX * 0.06f + seed + 100, globalY * 0.06f + seed + 100, globalZ * 0.06f + seed + 100));
-
-            float caveDensity = math.abs(cave1) + math.abs(cave2) * 0.5f;
-            float heightRatio = (float)globalY / surfaceHeight;
-            float caveThreshold = math.lerp(0.18f, 0.12f, heightRatio);
-
-            if (caveDensity < caveThreshold)
+            WorldLayerData layer = worldLayers[l];
+            int layerThickness = layer.baseThickness;
+            if (layer.noiseAmplitude > 0f)
             {
-                return blockIDs.air;
+                float noiseVal = noise.cnoise(new float2(
+                    globalX * layer.noiseScale + seed + (l * 1000f),
+                    globalZ * layer.noiseScale + seed + (l * 1000f)
+                ));
+                layerThickness = math.max(1, layer.baseThickness + (int)(noiseVal * layer.noiseAmplitude));
             }
-        }
 
-        bool isMountainPeak = surfaceHeight > 36;
-        if (globalY == surfaceHeight)
-        {
-            return isMountainPeak ? blockIDs.stone : blockIDs.grass;
+            int startY = currentY;
+            int endY = currentY + layerThickness;
+
+            if (globalY >= startY && globalY <= endY)
+            {
+                return layer.blockID;
+            }
+
+            currentY = endY + 1;
         }
-        if (globalY >= surfaceHeight - 3)
-        {
-            return isMountainPeak ? blockIDs.stone : blockIDs.dirt;
-        }
-        return blockIDs.stone;
+        return blockIDs.air;
     }
 
     private bool IsNeighborSolid(int localX, int localY, int localZ, int face)

@@ -12,6 +12,14 @@ public struct GenerationBlockIDs
     public byte stone;
 }
 
+public struct WorldLayerData
+{
+    public byte blockID;
+    public float noiseScale;
+    public float noiseAmplitude;
+    public int baseThickness;
+}
+
 public class WorldManager : MonoBehaviour
 {
     [System.Serializable]
@@ -44,14 +52,29 @@ public class WorldManager : MonoBehaviour
         public Color rightColor = Color.white;
     }
 
+    [System.Serializable]
+    public class WorldLayer
+    {
+        public string layerName;
+        public string blockName;
+        public int baseThickness = 5;
+        [Header("Perlin 'Stroke' Settings")]
+        public bool useNoise = true;
+        public float noiseScale = 0.01f;
+        public float noiseAmplitude = 5f;
+    }
+
     [Header("References")]
     public GameObject chunkPrefab;
     public Transform playerTransform;
 
     [Header("World Settings")]
-    public int renderDistance = 6; // Radius in chunks around the player
+    public int renderDistance = 6;
     public int seed = 0;
-    public int chunksProcessedPerFrame = 2; // Stability throttle to prevent lag spikes
+    public int chunksProcessedPerFrame = 2;
+
+    [Header("World Layer Stack (Bottom to Top)")]
+    public List<WorldLayer> worldLayers = new List<WorldLayer>();
 
     [Header("Block Definitions")]
     public List<BlockType> blockTypes = new List<BlockType>();
@@ -59,6 +82,7 @@ public class WorldManager : MonoBehaviour
     private NativeArray<float4> cachedUVMap;
     private NativeArray<float4> cachedColorMap;
     private NativeArray<int> cachedMaterialIndices;
+    private NativeArray<WorldLayerData> cachedLayerData;
     private List<Material> cachedUniqueMaterials;
 
     private Dictionary<Vector2Int, Chunk> activeChunks = new Dictionary<Vector2Int, Chunk>();
@@ -155,11 +179,6 @@ public class WorldManager : MonoBehaviour
         return new Vector2Int(x, z);
     }
 
-    private void UpdateCenterChunk(Vector2Int centerCoord)
-    {
-        UpdateVisibleChunks(centerCoord);
-    }
-
     private void UpdateVisibleChunks(Vector2Int centerCoord)
     {
         HashSet<Vector2Int> requiredChunks = new HashSet<Vector2Int>();
@@ -168,7 +187,7 @@ public class WorldManager : MonoBehaviour
         {
             for (int z = -renderDistance; z <= renderDistance; z++)
             {
-                if (x * x + z * z <= renderDistance * renderDistance) // Circular render distance
+                if (x * x + z * z <= renderDistance * renderDistance)
                 {
                     Vector2Int chunkCoord = new Vector2Int(centerCoord.x + x, centerCoord.y + z);
                     requiredChunks.Add(chunkCoord);
@@ -176,7 +195,6 @@ public class WorldManager : MonoBehaviour
             }
         }
 
-        // Unload chunks out of range
         List<Vector2Int> chunksToRemoval = new List<Vector2Int>();
         foreach (var kvp in activeChunks)
         {
@@ -200,7 +218,6 @@ public class WorldManager : MonoBehaviour
             }
         }
 
-        // Queue new chunks to load
         foreach (var coord in requiredChunks)
         {
             if (!activeChunks.ContainsKey(coord) && !chunkLoadQueue.Contains(coord))
@@ -217,7 +234,6 @@ public class WorldManager : MonoBehaviour
         {
             Vector2Int coord = chunkLoadQueue.Dequeue();
 
-            // Re-verify if it's still needed (player might have moved away)
             if (Vector2Int.Distance(coord, lastPlayerChunkCoord) <= renderDistance)
             {
                 SpawnChunk(coord);
@@ -281,6 +297,41 @@ public class WorldManager : MonoBehaviour
             dirt = GetBlockID("Dirt"),
             stone = GetBlockID("Stone")
         };
+    }
+
+    public NativeArray<WorldLayerData> GetNativeWorldLayerData()
+    {
+        if (cachedLayerData.IsCreated) return cachedLayerData;
+
+        int count = math.max(1, worldLayers.Count);
+        cachedLayerData = new NativeArray<WorldLayerData>(count, Allocator.Persistent);
+
+        if (worldLayers.Count > 0)
+        {
+            for (int i = 0; i < worldLayers.Count; i++)
+            {
+                WorldLayer layer = worldLayers[i];
+                cachedLayerData[i] = new WorldLayerData
+                {
+                    blockID = GetBlockID(layer.blockName),
+                    noiseScale = layer.noiseScale,
+                    noiseAmplitude = layer.noiseAmplitude,
+                    baseThickness = layer.baseThickness
+                };
+            }
+        }
+        else
+        {
+            cachedLayerData[0] = new WorldLayerData
+            {
+                blockID = GetBlockID("Stone"),
+                noiseScale = 0.01f,
+                noiseAmplitude = 10f,
+                baseThickness = 40
+            };
+        }
+
+        return cachedLayerData;
     }
 
     public NativeArray<float4> GetNativeUVMap()
@@ -395,6 +446,7 @@ public class WorldManager : MonoBehaviour
         if (cachedUVMap.IsCreated) cachedUVMap.Dispose();
         if (cachedColorMap.IsCreated) cachedColorMap.Dispose();
         if (cachedMaterialIndices.IsCreated) cachedMaterialIndices.Dispose();
+        if (cachedLayerData.IsCreated) cachedLayerData.Dispose();
         cachedUniqueMaterials = null;
     }
 

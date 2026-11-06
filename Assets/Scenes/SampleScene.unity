@@ -146,7 +146,7 @@ Transform:
   m_GameObject: {fileID: 279502691}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 50, z: 0}
+  m_LocalPosition: {x: 0, y: 100, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -404,6 +404,13 @@ MonoBehaviour:
   renderDistance: 6
   seed: 0
   chunksProcessedPerFrame: 2
+  worldLayers:
+  - layerName: Bedrock
+    blockName: Bedrock
+    baseThickness: 1
+    useNoise: 1
+    noiseScale: 0.5
+    noiseAmplitude: 3
   blockTypes:
   - blockName: Air
     isTransparent: 1
