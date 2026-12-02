@@ -146,7 +146,7 @@ Transform:
   m_GameObject: {fileID: 279502691}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 100, z: 0}
+  m_LocalPosition: {x: 0.5, y: 135, z: 0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -415,7 +415,7 @@ MonoBehaviour:
   chunkPrefab: {fileID: 5262027349522573422, guid: afb9899891b1b624fbbfd2873c5a8297, type: 3}
   playerTransform: {fileID: 279502692}
   generateOnStart: 1
-  editorPreviewRadius: 3
+  editorPreviewRadius: 8
 --- !u!114 &349365431
 MonoBehaviour:
   m_ObjectHideFlags: 0

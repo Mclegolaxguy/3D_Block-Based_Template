@@ -15,6 +15,6 @@ MonoBehaviour:
   blockRegistry: {fileID: 11400000, guid: 88443d4a1e70c874a93da0d96cb00b86, type: 2}
   terrainProfile: {fileID: 11400000, guid: c5e34121da340cd4a85adb89696d3524, type: 2}
   chunkWidth: 16
-  chunkHeight: 64
-  renderDistance: 6
-  chunksPerFrame: 1
+  chunkHeight: 128
+  renderDistance: 8
+  chunksPerFrame: 4
