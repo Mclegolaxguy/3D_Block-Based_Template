@@ -190,12 +190,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc0facc2cf6a5f949a4cf63176882140, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FirstPersonController
-  walkSpeed: 5
-  gravity: -20
-  jumpHeight: 1.2
-  playerCamera: {fileID: 0}
-  mouseSensitivity: 2
-  maxLookAngle: 90
+  profile: {fileID: 11400000, guid: a5e10fc6ba11c664e9664a894d92936d, type: 2}
+  playerCamera: {fileID: 330585546}
+  worldManager: {fileID: 349365430}
+  moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  lookAction: {fileID: -5630151704836100654, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  sprintAction: {fileID: -7471211009204490832, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  lockCursorOnStart: 1
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -346,13 +348,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b42cb6bff07aaa84e8b55dec0a1919e2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerVoxelInteractor
-  reach: 5
   worldManager: {fileID: 349365430}
-  selectedBlockID: 1
-  OnBlockDestroyed:
+  profile: {fileID: 11400000, guid: a5e10fc6ba11c664e9664a894d92936d, type: 2}
+  playerCollider: {fileID: 279502693}
+  breakAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  placeAction: {fileID: 6902948883018675136, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  nextBlockAction: {fileID: 7476244043514120974, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  previousBlockAction: {fileID: 2411907206095950430, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  cycleBlockAction: {fileID: -8036513403483958282, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  selectedBlock: {fileID: 0}
+  showHud: 1
+  crosshairColor: {r: 1, g: 1, b: 1, a: 1}
+  onBlockBroken:
     m_PersistentCalls:
       m_Calls: []
-  OnBlockPlaced:
+  onBlockPlaced:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1 &349365428
@@ -365,6 +375,8 @@ GameObject:
   m_Component:
   - component: {fileID: 349365429}
   - component: {fileID: 349365430}
+  - component: {fileID: 349365432}
+  - component: {fileID: 349365431}
   m_Layer: 0
   m_Name: Game Manager
   m_TagString: Untagged
@@ -399,236 +411,48 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9868168e354664b40be69e16539cde7a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldManager
+  worldProfile: {fileID: 11400000, guid: bcaf4ecca47b2494ca9acb7239e69105, type: 2}
   chunkPrefab: {fileID: 5262027349522573422, guid: afb9899891b1b624fbbfd2873c5a8297, type: 3}
-  playerTransform: {fileID: 0}
-  renderDistance: 6
-  seed: 0
-  chunksProcessedPerFrame: 1
-  showRuntimeGUI: 0
-  toggleGUIKey: 282
-  rootFeatures:
-  - featureName: Bedrock
-    blockName: Bedrock
-    overrideExisting: 1
-    useSpike: 1
-    boundingBottomY: 0
-    boundingTopY: 4
-    maxProtrusion: 0
-    noiseAmplitude: 4
-    yFrequency: 0.75
-    xFrequency: 0.6
-    blendDistance: 0
-    blendFrequency: 0.2
-    blendBias: 0.5
-    subFeatures: []
-  - featureName: Stone
-    blockName: Stone
-    overrideExisting: 0
-    useSpike: 1
-    boundingBottomY: 0
-    boundingTopY: 16
-    maxProtrusion: 8
-    noiseAmplitude: 16
-    yFrequency: 0.25
-    xFrequency: 1
-    blendDistance: 0
-    blendFrequency: 0.2
-    blendBias: 0.5
-    subFeatures: []
-  - featureName: Dirt
-    blockName: Dirt
-    overrideExisting: 1
-    useSpike: 1
-    boundingBottomY: 0
-    boundingTopY: 16
-    maxProtrusion: 2
-    noiseAmplitude: 16
-    yFrequency: 0.2
-    xFrequency: 1
-    blendDistance: 0
-    blendFrequency: 0.2
-    blendBias: 0.5
-    subFeatures: []
-  - featureName: Grass
-    blockName: Grass
-    overrideExisting: 0
-    useSpike: 1
-    boundingBottomY: 0
-    boundingTopY: 32
-    maxProtrusion: 1
-    noiseAmplitude: 32
-    yFrequency: 0.1
-    xFrequency: 0.9
-    blendDistance: 0
-    blendFrequency: 0.2
-    blendBias: 0.5
-    subFeatures: []
-  blockTypes:
-  - blockName: Air
-    isTransparent: 1
-    blockMaterial: {fileID: 0}
-    seperateFaces: 0
-    textureAtlasSizeInBlocks: 4
-    singleTexture:
-      x: 0
-      y: 0
-    topTexture:
-      x: 0
-      y: 0
-    bottomTexture:
-      x: 0
-      y: 0
-    frontTexture:
-      x: 0
-      y: 0
-    backTexture:
-      x: 0
-      y: 0
-    leftTexture:
-      x: 0
-      y: 0
-    rightTexture:
-      x: 0
-      y: 0
-    singleColor: {r: 1, g: 1, b: 1, a: 1}
-    topColor: {r: 1, g: 1, b: 1, a: 1}
-    bottomColor: {r: 1, g: 1, b: 1, a: 1}
-    frontColor: {r: 1, g: 1, b: 1, a: 1}
-    backColor: {r: 1, g: 1, b: 1, a: 1}
-    leftColor: {r: 1, g: 1, b: 1, a: 1}
-    rightColor: {r: 1, g: 1, b: 1, a: 1}
-  - blockName: Bedrock
-    isTransparent: 0
-    blockMaterial: {fileID: 2100000, guid: d8a2e3866ab68a84398f2888280e32af, type: 2}
-    seperateFaces: 0
-    textureAtlasSizeInBlocks: 1
-    singleTexture:
-      x: 0
-      y: 0
-    topTexture:
-      x: 0
-      y: 0
-    bottomTexture:
-      x: 0
-      y: 0
-    frontTexture:
-      x: 0
-      y: 0
-    backTexture:
-      x: 0
-      y: 0
-    leftTexture:
-      x: 0
-      y: 0
-    rightTexture:
-      x: 0
-      y: 0
-    singleColor: {r: 1, g: 1, b: 1, a: 1}
-    topColor: {r: 1, g: 1, b: 1, a: 1}
-    bottomColor: {r: 1, g: 1, b: 1, a: 1}
-    frontColor: {r: 1, g: 1, b: 1, a: 1}
-    backColor: {r: 1, g: 1, b: 1, a: 1}
-    leftColor: {r: 1, g: 1, b: 1, a: 1}
-    rightColor: {r: 1, g: 1, b: 1, a: 1}
-  - blockName: Stone
-    isTransparent: 0
-    blockMaterial: {fileID: 2100000, guid: 41a5caeb63dbd524a82c631c53656a83, type: 2}
-    seperateFaces: 0
-    textureAtlasSizeInBlocks: 1
-    singleTexture:
-      x: 0
-      y: 0
-    topTexture:
-      x: 0
-      y: 1
-    bottomTexture:
-      x: 0
-      y: 1
-    frontTexture:
-      x: 0
-      y: 0
-    backTexture:
-      x: 0
-      y: 0
-    leftTexture:
-      x: 0
-      y: 0
-    rightTexture:
-      x: 0
-      y: 0
-    singleColor: {r: 1, g: 1, b: 1, a: 1}
-    topColor: {r: 1, g: 1, b: 1, a: 1}
-    bottomColor: {r: 1, g: 1, b: 1, a: 1}
-    frontColor: {r: 1, g: 1, b: 1, a: 1}
-    backColor: {r: 1, g: 1, b: 1, a: 1}
-    leftColor: {r: 1, g: 1, b: 1, a: 1}
-    rightColor: {r: 1, g: 1, b: 1, a: 1}
-  - blockName: Dirt
-    isTransparent: 0
-    blockMaterial: {fileID: 2100000, guid: 1eef033e9c90b6e489319d5fd41baeac, type: 2}
-    seperateFaces: 0
-    textureAtlasSizeInBlocks: 1
-    singleTexture:
-      x: 0
-      y: 0
-    topTexture:
-      x: 0
-      y: 2
-    bottomTexture:
-      x: 0
-      y: 2
-    frontTexture:
-      x: 0
-      y: 0
-    backTexture:
-      x: 0
-      y: 0
-    leftTexture:
-      x: 0
-      y: 0
-    rightTexture:
-      x: 0
-      y: 0
-    singleColor: {r: 1, g: 1, b: 1, a: 1}
-    topColor: {r: 1, g: 1, b: 1, a: 1}
-    bottomColor: {r: 1, g: 1, b: 1, a: 1}
-    frontColor: {r: 1, g: 1, b: 1, a: 1}
-    backColor: {r: 1, g: 1, b: 1, a: 1}
-    leftColor: {r: 1, g: 1, b: 1, a: 1}
-    rightColor: {r: 1, g: 1, b: 1, a: 1}
-  - blockName: Grass
-    isTransparent: 0
-    blockMaterial: {fileID: 2100000, guid: ec4d2a39495bbe44bafbe992a6e5e48e, type: 2}
-    seperateFaces: 1
-    textureAtlasSizeInBlocks: 2
-    singleTexture:
-      x: 0
-      y: 0
-    topTexture:
-      x: 0
-      y: 1
-    bottomTexture:
-      x: 0
-      y: 0
-    frontTexture:
-      x: 1
-      y: 0
-    backTexture:
-      x: 1
-      y: 0
-    leftTexture:
-      x: 1
-      y: 0
-    rightTexture:
-      x: 1
-      y: 0
-    singleColor: {r: 1, g: 1, b: 1, a: 1}
-    topColor: {r: 0.1960784, g: 0.8039216, b: 0.1960784, a: 1}
-    bottomColor: {r: 1, g: 1, b: 1, a: 1}
-    frontColor: {r: 1, g: 1, b: 1, a: 1}
-    backColor: {r: 1, g: 1, b: 1, a: 1}
-    leftColor: {r: 1, g: 1, b: 1, a: 1}
-    rightColor: {r: 1, g: 1, b: 1, a: 1}
+  playerTransform: {fileID: 279502692}
+  generateOnStart: 1
+  editorPreviewRadius: 3
+--- !u!114 &349365431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 349365428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e26c9f0ee9c7e349913a8a9329d41ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WorldCustomizerGUI
+  worldManager: {fileID: 349365430}
+  saveSystem: {fileID: 349365432}
+  toggleAction: {fileID: -6441246352516194734, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  visibleOnStart: 0
+  panelWidth: 520
+--- !u!114 &349365432
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 349365428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3275febb9a696e940bad189f370bfbfd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WorldSaveSystem
+  worldManager: {fileID: 349365430}
+  player: {fileID: 279502694}
+  saveFolder: Saves
+  quickSaveSlot: quicksave
+  quickSaveAction: {fileID: 4408809170878099255, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  quickLoadAction: {fileID: 6236209604750199905, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  showNotifications: 1
+  notificationDuration: 2
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0

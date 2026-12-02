@@ -1,9 +1,10 @@
 using UnityEngine;
 
+/// <summary>
+/// Cube geometry reference tables. Chunk dimensions are configured per world in VoxelWorldProfile.
+/// </summary>
 public static class VoxelData
 {
-    public static readonly int ChunkWidth = 16;
-    public static readonly int ChunkHeight = 64;
 
     public static readonly Vector3[] voxelVerts = new Vector3[8] {
         new Vector3(0.0f, 0.0f, 0.0f),

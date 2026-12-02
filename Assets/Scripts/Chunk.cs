@@ -4,174 +4,221 @@ using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
+/// <summary>
+/// One streamed column of voxels. Owns its voxel data and mesh buffers; generation and meshing
+/// run in a Burst job. Use WorldManager.SetBlock / GetBlock rather than editing chunks directly.
+/// </summary>
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
 public class Chunk : MonoBehaviour
 {
-    public Vector3Int chunkPosition;
     private MeshFilter meshFilter;
     private MeshRenderer meshRenderer;
     private MeshCollider meshCollider;
     private Mesh mesh;
     private WorldManager worldManager;
 
+    private int width;
+    private int height;
+
     private NativeArray<byte> voxelMap;
-    private NativeArray<float3> vertices;
-    private NativeArray<int> triangles;
-    private NativeArray<float2> uvs;
-    private NativeArray<float4> colors;
-    private NativeArray<int> counter;
-    private NativeArray<int> triangleSubmeshIndices;
+    private NativeList<float3> vertices;
+    private NativeList<float2> uvs;
+    private NativeList<float4> colors;
+    private NativeList<int> triangles;
+    private NativeList<int> faceSubmeshIndices;
+    private NativeList<int2> chunkEdits;
+    private NativeHashMap<int3, byte> borderEdits;
 
     private JobHandle jobHandle;
-    private ChunkBuilderJob job;
     private bool isJobScheduled;
+    private bool rebuildRequested;
+    private bool meshDirty;
+    private List<int>[] submeshTriangles;
 
-    public void Initialize(WorldManager worldManager, Vector3Int chunkPos)
+    /// <summary>Chunk grid coordinate (X, Z).</summary>
+    public Vector2Int Coord { get; private set; }
+    /// <summary>World position of this chunk's (0,0,0) voxel.</summary>
+    public Vector3Int ChunkPosition { get; private set; }
+    /// <summary>True once the first mesh (and collider) has been built.</summary>
+    public bool HasMesh { get; private set; }
+
+    public void Initialize(WorldManager owner, Vector2Int coord)
     {
-        this.worldManager = worldManager;
-        this.chunkPosition = chunkPos;
+        worldManager = owner;
+        width = owner.ActiveChunkWidth;
+        height = owner.ActiveChunkHeight;
+        Coord = coord;
+        ChunkPosition = new Vector3Int(coord.x * width, 0, coord.y * width);
+
         meshFilter = GetComponent<MeshFilter>();
         meshRenderer = GetComponent<MeshRenderer>();
         meshCollider = GetComponent<MeshCollider>();
+        meshRenderer.sharedMaterials = owner.ChunkMaterials;
 
-        List<Material> uniqueMaterials = worldManager.GetUniqueMaterials(out NativeArray<int> materialIndices);
-        meshRenderer.sharedMaterials = uniqueMaterials.ToArray();
+        mesh = new Mesh { name = $"Chunk_{coord.x}_{coord.y}" };
+        meshFilter.sharedMesh = mesh;
 
-        mesh = new Mesh { name = $"Chunk_{chunkPos.x}_{chunkPos.z}" };
-        meshFilter.mesh = mesh;
+        voxelMap = new NativeArray<byte>(width * height * width, Allocator.Persistent);
+        vertices = new NativeList<float3>(4096, Allocator.Persistent);
+        uvs = new NativeList<float2>(4096, Allocator.Persistent);
+        colors = new NativeList<float4>(4096, Allocator.Persistent);
+        triangles = new NativeList<int>(6144, Allocator.Persistent);
+        faceSubmeshIndices = new NativeList<int>(1024, Allocator.Persistent);
+        chunkEdits = new NativeList<int2>(16, Allocator.Persistent);
+        borderEdits = new NativeHashMap<int3, byte>(16, Allocator.Persistent);
 
-        voxelMap = new NativeArray<byte>(16 * 64 * 16, Allocator.Persistent);
-        vertices = new NativeArray<float3>(196608, Allocator.Persistent);
-        triangles = new NativeArray<int>(294912, Allocator.Persistent);
-        uvs = new NativeArray<float2>(196608, Allocator.Persistent);
-        colors = new NativeArray<float4>(196608, Allocator.Persistent);
-        counter = new NativeArray<int>(1, Allocator.Persistent);
-        triangleSubmeshIndices = new NativeArray<int>(49152, Allocator.Persistent);
-
-        ScheduleMeshBuild(true);
+        ScheduleBuild(true);
     }
 
-    public void EditVoxel(Vector3Int localPos, byte newBlockID)
+    public bool IsInBounds(int x, int y, int z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < width;
+
+    public int GetFlatIndex(int x, int y, int z) => x + (y * width) + (z * width * height);
+
+    public byte GetVoxel(int x, int y, int z)
     {
-        EditVoxel(localPos.x, localPos.y, localPos.z, newBlockID);
+        if (!voxelMap.IsCreated || !IsInBounds(x, y, z)) return BlockRegistry.AirId;
+        CompleteJob();
+        return voxelMap[GetFlatIndex(x, y, z)];
     }
 
-    public void EditVoxel(int x, int y, int z, byte newBlockID)
+    /// <summary>Sets a voxel and rebuilds the mesh. Prefer WorldManager.SetBlock, which also records the edit for saving.</summary>
+    public void SetVoxel(int x, int y, int z, byte blockId)
     {
-        if (x < 0 || x >= 16 || y < 0 || y >= 64 || z < 0 || z >= 16) return;
-
-        if (isJobScheduled)
-        {
-            jobHandle.Complete();
-            isJobScheduled = false;
-        }
-
-        int flatIndex = x + (y * 16) + (z * 16 * 64);
-        if (voxelMap.IsCreated)
-        {
-            voxelMap[flatIndex] = newBlockID;
-            ScheduleMeshBuild(false);
-        }
+        if (!voxelMap.IsCreated || !IsInBounds(x, y, z)) return;
+        CompleteJob();
+        voxelMap[GetFlatIndex(x, y, z)] = blockId;
+        ScheduleBuild(false);
     }
 
-    private void ScheduleMeshBuild(bool generateVoxels)
+    /// <summary>Rebuilds the mesh only (e.g. a neighbouring border block changed).</summary>
+    public void RequestMeshRebuild()
     {
-        if (isJobScheduled)
-        {
-            jobHandle.Complete();
-            isJobScheduled = false;
-        }
+        if (!voxelMap.IsCreated) return;
+        if (isJobScheduled) { rebuildRequested = true; return; }
+        ScheduleBuild(false);
+    }
 
-        worldManager.GetUniqueMaterials(out NativeArray<int> materialIndices);
+    private void ScheduleBuild(bool generateVoxels)
+    {
+        CompleteJob();
+        meshDirty = false; // the new job overwrites the mesh buffers
 
-        job = new ChunkBuilderJob
+        worldManager.FillChunkEdits(Coord, chunkEdits);
+        worldManager.FillBorderEdits(Coord, borderEdits);
+
+        ChunkBuilderJob job = new ChunkBuilderJob
         {
-            seed = worldManager.seed,
-            chunkGlobalPos = new int2(chunkPosition.x, chunkPosition.z),
+            seed = worldManager.CurrentSeed,
+            chunkWidth = width,
+            chunkHeight = height,
+            chunkGlobalPos = new int2(ChunkPosition.x, ChunkPosition.z),
             generateVoxels = generateVoxels,
-            blockIDs = worldManager.GetGenerationBlockIDs(),
-            blockFaceUVs = worldManager.GetNativeUVMap(),
-            blockFaceColors = worldManager.GetNativeColorMap(),
-            blockMaterialIndices = materialIndices,
-            features = worldManager.GetNativeFeatureData(),
+            blockFaceUVs = worldManager.FaceUVs,
+            blockFaceColors = worldManager.FaceColors,
+            blockMaterialIndices = worldManager.MaterialIndices,
+            blockIsOpaque = worldManager.OpaqueFlags,
+            features = worldManager.FeatureData,
+            chunkEdits = chunkEdits,
+            borderEdits = borderEdits,
             voxelMap = voxelMap,
             vertices = vertices,
-            triangles = triangles,
             uvs = uvs,
             colors = colors,
-            counter = counter,
-            triangleSubmeshIndices = triangleSubmeshIndices
+            triangles = triangles,
+            faceSubmeshIndices = faceSubmeshIndices
         };
 
         jobHandle = job.Schedule();
         isJobScheduled = true;
     }
 
+    /// <summary>Forces the pending job to finish and applies its mesh (used for edit-mode previews).</summary>
     public void CompleteJobImmediately()
     {
-        if (isJobScheduled)
-        {
-            jobHandle.Complete();
-            isJobScheduled = false;
-            BuildMesh();
-        }
+        CompleteJob();
+        ApplyPendingMesh();
+    }
+
+    private void CompleteJob()
+    {
+        if (!isJobScheduled) return;
+        jobHandle.Complete();
+        isJobScheduled = false;
+        meshDirty = true;
+    }
+
+    private void ApplyPendingMesh()
+    {
+        if (!meshDirty) return;
+        meshDirty = false;
+        BuildMesh();
     }
 
     private void Update()
     {
-        if (isJobScheduled && jobHandle.IsCompleted)
+        if (isJobScheduled && jobHandle.IsCompleted) CompleteJob();
+        if (isJobScheduled) return;
+
+        ApplyPendingMesh();
+        if (rebuildRequested)
         {
-            jobHandle.Complete();
-            isJobScheduled = false;
-            BuildMesh();
+            rebuildRequested = false;
+            ScheduleBuild(false);
         }
     }
 
     private void BuildMesh()
     {
-        if (mesh == null) return;
+        if (mesh == null || !vertices.IsCreated) return;
 
-        int vertexCount = counter[0];
-        int totalFaces = vertexCount / 4;
+        int vertexCount = vertices.Length;
+        int totalFaces = faceSubmeshIndices.Length;
 
         mesh.Clear();
-        if (vertexCount > 0)
+        if (vertexCount == 0)
         {
-            List<Material> uniqueMaterials = worldManager.GetUniqueMaterials(out _);
-            int submeshCount = uniqueMaterials.Count;
-
-            List<int>[] submeshTriangles = new List<int>[submeshCount];
-            for (int i = 0; i < submeshCount; i++)
-            {
-                submeshTriangles[i] = new List<int>();
-            }
-
-            for (int f = 0; f < totalFaces; f++)
-            {
-                int submeshIdx = triangleSubmeshIndices[f];
-                if (submeshIdx < 0 || submeshIdx >= submeshCount) submeshIdx = 0;
-
-                int triStartIndex = f * 6;
-                for (int i = 0; i < 6; i++)
-                {
-                    submeshTriangles[submeshIdx].Add(triangles[triStartIndex + i]);
-                }
-            }
-
-            mesh.SetVertices(vertices.Reinterpret<Vector3>(), 0, vertexCount);
-            mesh.SetUVs(0, uvs.Reinterpret<Vector2>(), 0, vertexCount);
-            mesh.SetColors(colors.Reinterpret<Color>(), 0, vertexCount);
-
-            mesh.subMeshCount = submeshCount;
-            for (int i = 0; i < submeshCount; i++)
-            {
-                mesh.SetTriangles(submeshTriangles[i], i);
-            }
-
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            if (meshCollider != null) meshCollider.sharedMesh = mesh;
+            if (meshCollider != null) meshCollider.sharedMesh = null;
+            HasMesh = true;
+            return;
         }
+
+        int submeshCount = Mathf.Max(1, worldManager.ChunkMaterials.Length);
+        if (submeshTriangles == null || submeshTriangles.Length != submeshCount)
+        {
+            submeshTriangles = new List<int>[submeshCount];
+            for (int i = 0; i < submeshCount; i++) submeshTriangles[i] = new List<int>(1024);
+        }
+        else
+        {
+            for (int i = 0; i < submeshCount; i++) submeshTriangles[i].Clear();
+        }
+
+        for (int f = 0; f < totalFaces; f++)
+        {
+            int submeshIdx = faceSubmeshIndices[f];
+            if (submeshIdx < 0 || submeshIdx >= submeshCount) submeshIdx = 0;
+            int triStart = f * 6;
+            List<int> target = submeshTriangles[submeshIdx];
+            for (int i = 0; i < 6; i++) target.Add(triangles[triStart + i]);
+        }
+
+        // Large chunks easily exceed 65k vertices.
+        mesh.indexFormat = vertexCount > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+        mesh.SetVertices(vertices.AsArray().Reinterpret<Vector3>());
+        mesh.SetUVs(0, uvs.AsArray().Reinterpret<Vector2>());
+        mesh.SetColors(colors.AsArray().Reinterpret<Color>());
+
+        mesh.subMeshCount = submeshCount;
+        for (int i = 0; i < submeshCount; i++) mesh.SetTriangles(submeshTriangles[i], i, false);
+
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        if (meshCollider != null)
+        {
+            meshCollider.sharedMesh = null; // force the collider to re-cook
+            meshCollider.sharedMesh = mesh;
+        }
+        HasMesh = true;
     }
 
     public void Cleanup()
@@ -184,11 +231,18 @@ public class Chunk : MonoBehaviour
 
         if (voxelMap.IsCreated) voxelMap.Dispose();
         if (vertices.IsCreated) vertices.Dispose();
-        if (triangles.IsCreated) triangles.Dispose();
         if (uvs.IsCreated) uvs.Dispose();
         if (colors.IsCreated) colors.Dispose();
-        if (counter.IsCreated) counter.Dispose();
-        if (triangleSubmeshIndices.IsCreated) triangleSubmeshIndices.Dispose();
+        if (triangles.IsCreated) triangles.Dispose();
+        if (faceSubmeshIndices.IsCreated) faceSubmeshIndices.Dispose();
+        if (chunkEdits.IsCreated) chunkEdits.Dispose();
+        if (borderEdits.IsCreated) borderEdits.Dispose();
+        if (mesh != null)
+        {
+            if (Application.isPlaying) Destroy(mesh);
+            else DestroyImmediate(mesh);
+            mesh = null;
+        }
     }
 
     private void OnDestroy()
