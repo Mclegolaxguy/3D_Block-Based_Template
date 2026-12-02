@@ -93,7 +93,7 @@ public class Chunk : MonoBehaviour
             blockFaceUVs = worldManager.GetNativeUVMap(),
             blockFaceColors = worldManager.GetNativeColorMap(),
             blockMaterialIndices = materialIndices,
-            worldLayers = worldManager.GetNativeWorldLayerData(), // Assigned here!
+            features = worldManager.GetNativeFeatureData(),
             voxelMap = voxelMap,
             vertices = vertices,
             triangles = triangles,

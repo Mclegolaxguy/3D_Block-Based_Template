@@ -403,14 +403,66 @@ MonoBehaviour:
   playerTransform: {fileID: 0}
   renderDistance: 6
   seed: 0
-  chunksProcessedPerFrame: 2
-  worldLayers:
-  - layerName: Bedrock
+  chunksProcessedPerFrame: 1
+  showRuntimeGUI: 0
+  toggleGUIKey: 282
+  rootFeatures:
+  - featureName: Bedrock
     blockName: Bedrock
-    baseThickness: 1
-    useNoise: 1
-    noiseScale: 0.5
-    noiseAmplitude: 3
+    overrideExisting: 1
+    useSpike: 1
+    boundingBottomY: 0
+    boundingTopY: 4
+    maxProtrusion: 0
+    noiseAmplitude: 4
+    yFrequency: 0.75
+    xFrequency: 0.6
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+    subFeatures: []
+  - featureName: Stone
+    blockName: Stone
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 0
+    boundingTopY: 16
+    maxProtrusion: 8
+    noiseAmplitude: 16
+    yFrequency: 0.25
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+    subFeatures: []
+  - featureName: Dirt
+    blockName: Dirt
+    overrideExisting: 1
+    useSpike: 1
+    boundingBottomY: 0
+    boundingTopY: 16
+    maxProtrusion: 2
+    noiseAmplitude: 16
+    yFrequency: 0.2
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+    subFeatures: []
+  - featureName: Grass
+    blockName: Grass
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 0
+    boundingTopY: 32
+    maxProtrusion: 1
+    noiseAmplitude: 32
+    yFrequency: 0.1
+    xFrequency: 0.9
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+    subFeatures: []
   blockTypes:
   - blockName: Air
     isTransparent: 1

@@ -13,7 +13,7 @@ public struct ChunkBuilderJob : IJob
     [ReadOnly] public NativeArray<float4> blockFaceUVs;
     [ReadOnly] public NativeArray<float4> blockFaceColors;
     [ReadOnly] public NativeArray<int> blockMaterialIndices;
-    [ReadOnly] public NativeArray<WorldLayerData> worldLayers;
+    [ReadOnly] public NativeArray<FlattenedFeatureData> features;
 
     public NativeArray<byte> voxelMap;
     public NativeArray<float3> vertices;
@@ -27,55 +27,95 @@ public struct ChunkBuilderJob : IJob
     {
         counter[0] = 0;
 
-        // 1. GENERATE VOXEL DATA USING CUMULATIVE LAYER STACK
         if (generateVoxels)
         {
-            for (int x = 0; x < 16; x++)
+            for (int i = 0; i < voxelMap.Length; i++)
             {
-                for (int z = 0; z < 16; z++)
+                voxelMap[i] = blockIDs.air;
+            }
+
+            for (int f = 0; f < features.Length; f++)
+            {
+                FlattenedFeatureData feat = features[f];
+                if (feat.xFrequency <= 0f) continue;
+
+                ComputeEffectiveYRange(f, out int effMinY, out int effMaxY);
+                if (effMaxY < 0 || effMinY > 63) continue;
+
+                int clampedMinY = math.max(0, effMinY);
+                int clampedMaxY = math.min(63, effMaxY);
+
+                float scale = math.lerp(0.002f, 0.12f, feat.yFrequency);
+                float threshold = 1f - feat.xFrequency;
+                float denom = math.max(0.0001f, 1f - threshold);
+
+                if (feat.useSpike)
                 {
-                    int globalX = x + chunkGlobalPos.x;
-                    int globalZ = z + chunkGlobalPos.y;
-
-                    int currentY = 0;
-                    for (int l = 0; l < worldLayers.Length; l++)
+                    for (int x = 0; x < 16; x++)
                     {
-                        WorldLayerData layer = worldLayers[l];
-
-                        int layerThickness = layer.baseThickness;
-                        if (layer.noiseAmplitude > 0f)
+                        for (int z = 0; z < 16; z++)
                         {
-                            float noiseVal = noise.cnoise(new float2(
-                                globalX * layer.noiseScale + seed + (l * 1000f),
-                                globalZ * layer.noiseScale + seed + (l * 1000f)
-                            ));
-                            layerThickness = math.max(1, layer.baseThickness + (int)(noiseVal * layer.noiseAmplitude));
-                        }
+                            int globalX = x + chunkGlobalPos.x;
+                            int globalZ = z + chunkGlobalPos.y;
 
-                        int startY = currentY;
-                        int endY = math.min(63, currentY + layerThickness);
+                            // Multi-octave Minecraft-style continentalness + ridge detail
+                            float macro = (noise.cnoise(new float2(
+                                globalX * (scale * 0.45f) + seed + feat.uniqueSeedOffset,
+                                globalZ * (scale * 0.45f) + seed + feat.uniqueSeedOffset
+                            )) + 1f) * 0.5f;
 
-                        for (int y = startY; y <= endY; y++)
-                        {
-                            if (y < 64)
+                            float detail = (noise.cnoise(new float2(
+                                globalX * scale + seed + feat.uniqueSeedOffset * 2.13f,
+                                globalZ * scale + seed + feat.uniqueSeedOffset * 2.13f
+                            )) + 1f) * 0.5f;
+
+                            float combined01 = math.saturate(macro * 0.65f + detail * 0.35f);
+                            if (combined01 < threshold) continue;
+
+                            float excess = (combined01 - threshold) / denom;
+                            int spikeHeight = (int)math.round(excess * feat.noiseAmplitude);
+
+                            int topY = math.min(clampedMaxY, clampedMinY + spikeHeight);
+                            for (int y = clampedMinY; y <= topY; y++)
                             {
-                                voxelMap[GetFlatIndex(x, y, z)] = layer.blockID;
+                                TryPlaceBlock(x, y, z, feat.blockID, feat.overrideExisting);
                             }
                         }
-
-                        currentY = endY + 1;
-                        if (currentY >= 64) break;
                     }
-
-                    for (int y = currentY; y < 64; y++)
+                }
+                else
+                {
+                    for (int x = 0; x < 16; x++)
                     {
-                        voxelMap[GetFlatIndex(x, y, z)] = blockIDs.air;
+                        for (int y = clampedMinY; y <= clampedMaxY; y++)
+                        {
+                            for (int z = 0; z < 16; z++)
+                            {
+                                int globalX = x + chunkGlobalPos.x;
+                                int globalZ = z + chunkGlobalPos.y;
+
+                                float raw3D = noise.snoise(new float3(
+                                    globalX * scale + seed + feat.uniqueSeedOffset,
+                                    y * scale + seed + feat.uniqueSeedOffset * 1.37f,
+                                    globalZ * scale + seed + feat.uniqueSeedOffset * 0.73f
+                                ));
+                                float n01 = (raw3D + 1f) * 0.5f;
+
+                                if (n01 >= threshold)
+                                {
+                                    float excess = (n01 - threshold) / denom;
+                                    if (excess * math.max(1f, feat.noiseAmplitude * 0.1f) >= 0.05f)
+                                    {
+                                        TryPlaceBlock(x, y, z, feat.blockID, feat.overrideExisting);
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 2. BUILD MESH DATA
         for (int x = 0; x < 16; x++)
         {
             for (int y = 0; y < 64; y++)
@@ -97,33 +137,98 @@ public struct ChunkBuilderJob : IJob
         }
     }
 
-    private byte GenerateBlockAtGlobal(int globalX, int globalY, int globalZ)
+    private void ComputeEffectiveYRange(int featureIndex, out int minY, out int maxY)
     {
-        int currentY = 0;
-        for (int l = 0; l < worldLayers.Length; l++)
+        FlattenedFeatureData f = features[featureIndex];
+        minY = f.boundingBottomY - f.maxProtrusion;
+        maxY = f.boundingTopY + f.maxProtrusion;
+
+        if (f.parentIndex >= 0 && f.parentIndex < features.Length)
         {
-            WorldLayerData layer = worldLayers[l];
-            int layerThickness = layer.baseThickness;
-            if (layer.noiseAmplitude > 0f)
-            {
-                float noiseVal = noise.cnoise(new float2(
-                    globalX * layer.noiseScale + seed + (l * 1000f),
-                    globalZ * layer.noiseScale + seed + (l * 1000f)
-                ));
-                layerThickness = math.max(1, layer.baseThickness + (int)(noiseVal * layer.noiseAmplitude));
-            }
-
-            int startY = currentY;
-            int endY = currentY + layerThickness;
-
-            if (globalY >= startY && globalY <= endY)
-            {
-                return layer.blockID;
-            }
-
-            currentY = endY + 1;
+            ComputeEffectiveYRange(f.parentIndex, out int parentMin, out int parentMax);
+            minY = math.max(parentMin - f.maxProtrusion, minY);
+            maxY = math.min(parentMax + f.maxProtrusion, maxY);
         }
-        return blockIDs.air;
+    }
+
+    private void TryPlaceBlock(int localX, int localY, int localZ, byte blockID, bool overrideExisting)
+    {
+        int idx = GetFlatIndex(localX, localY, localZ);
+        if (overrideExisting)
+        {
+            voxelMap[idx] = blockID;
+        }
+        else if (voxelMap[idx] == blockIDs.air)
+        {
+            voxelMap[idx] = blockID;
+        }
+    }
+
+    private byte EvaluateGlobalBlock(int globalX, int globalY, int globalZ)
+    {
+        if (globalY < 0 || globalY >= 64) return blockIDs.air;
+
+        byte current = blockIDs.air;
+
+        for (int f = 0; f < features.Length; f++)
+        {
+            FlattenedFeatureData feat = features[f];
+            if (feat.xFrequency <= 0f) continue;
+
+            ComputeEffectiveYRange(f, out int effMinY, out int effMaxY);
+            if (globalY < effMinY || globalY > effMaxY) continue;
+
+            float scale = math.lerp(0.002f, 0.12f, feat.yFrequency);
+            float threshold = 1f - feat.xFrequency;
+            float denom = math.max(0.0001f, 1f - threshold);
+
+            bool matches = false;
+            if (feat.useSpike)
+            {
+                float macro = (noise.cnoise(new float2(
+                    globalX * (scale * 0.45f) + seed + feat.uniqueSeedOffset,
+                    globalZ * (scale * 0.45f) + seed + feat.uniqueSeedOffset
+                )) + 1f) * 0.5f;
+
+                float detail = (noise.cnoise(new float2(
+                    globalX * scale + seed + feat.uniqueSeedOffset * 2.13f,
+                    globalZ * scale + seed + feat.uniqueSeedOffset * 2.13f
+                )) + 1f) * 0.5f;
+
+                float combined01 = math.saturate(macro * 0.65f + detail * 0.35f);
+                if (combined01 >= threshold)
+                {
+                    float excess = (combined01 - threshold) / denom;
+                    int spikeHeight = (int)math.round(excess * feat.noiseAmplitude);
+                    int topY = math.min(effMaxY, effMinY + spikeHeight);
+                    if (globalY >= effMinY && globalY <= topY) matches = true;
+                }
+            }
+            else
+            {
+                float raw3D = noise.snoise(new float3(
+                    globalX * scale + seed + feat.uniqueSeedOffset,
+                    globalY * scale + seed + feat.uniqueSeedOffset * 1.37f,
+                    globalZ * scale + seed + feat.uniqueSeedOffset * 0.73f
+                ));
+                float n01 = (raw3D + 1f) * 0.5f;
+                if (n01 >= threshold)
+                {
+                    float excess = (n01 - threshold) / denom;
+                    if (excess * math.max(1f, feat.noiseAmplitude * 0.1f) >= 0.05f) matches = true;
+                }
+            }
+
+            if (matches)
+            {
+                if (feat.overrideExisting || current == blockIDs.air)
+                {
+                    current = feat.blockID;
+                }
+            }
+        }
+
+        return current;
     }
 
     private bool IsNeighborSolid(int localX, int localY, int localZ, int face)
@@ -137,7 +242,7 @@ public struct ChunkBuilderJob : IJob
         {
             int globalX = nx + chunkGlobalPos.x;
             int globalZ = nz + chunkGlobalPos.y;
-            return GenerateBlockAtGlobal(globalX, ny, globalZ) != blockIDs.air;
+            return EvaluateGlobalBlock(globalX, ny, globalZ) != blockIDs.air;
         }
 
         if (ny < 0 || ny > 63) return false;
