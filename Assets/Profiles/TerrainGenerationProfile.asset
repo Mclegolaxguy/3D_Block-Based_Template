@@ -1,0 +1,311 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774f7188abcc1654f8ae92188e930c88, type: 3}
+  m_Name: TerrainGenerationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainGenerationProfile
+  seed: 0
+  randomizeSeed: 0
+  features:
+  - featureName: Deep Stone
+    nestLevel: 0
+    block: {fileID: 11400000, guid: e2f868cad96c5ce45b96cd77d26f82ec, type: 2}
+    overrideExisting: 1
+    useSpike: 1
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 300
+    yFrequency: 0.1
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Granite Blobs
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 33f480d3818e0944b9fea122d7f089e8, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.45
+    xFrequency: 0.22
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Diorite Blobs
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 7811aab519283f84fa98c8641564713f, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.45
+    xFrequency: 0.2
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Andesite Blobs
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 6b276d97c8e6c114d9f9d72a409e932a, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.45
+    xFrequency: 0.2
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Dirt Pockets
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 02dcc4daa6f96bc41ac6c1981d30a4ec, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.55
+    xFrequency: 0.15
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Gravel Pockets
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 2b1c845e8b85ebd47a71f46bad35e78b, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 1
+    boundingTopY: 44
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.55
+    xFrequency: 0.15
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Coal Ore
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 606707a41f0f0c84581a6b6b79751e32, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 5
+    boundingTopY: 43
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.9
+    xFrequency: 0.15
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Iron Ore
+    nestLevel: 1
+    block: {fileID: 11400000, guid: c4a1e4ce873175a4da5d3fe04115817f, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 5
+    boundingTopY: 43
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.95
+    xFrequency: 0.13
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Gold Ore
+    nestLevel: 1
+    block: {fileID: 11400000, guid: ee63c1ba6a5b7494ca1cb4ced3e85ef5, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 5
+    boundingTopY: 30
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 1
+    xFrequency: 0.1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Redstone Ore
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 772f56c42ee530f49835115bb317319b, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 5
+    boundingTopY: 16
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 1
+    xFrequency: 0.11
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Diamond Ore
+    nestLevel: 1
+    block: {fileID: 11400000, guid: 131ba64d4fec6a2449e78fa3bc380c63, type: 2}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 5
+    boundingTopY: 14
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 1
+    xFrequency: 0.09
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Rolling Hills
+    nestLevel: 0
+    block: {fileID: 11400000, guid: e2f868cad96c5ce45b96cd77d26f82ec, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 34
+    boundingTopY: 80
+    maxProtrusion: 0
+    noiseAmplitude: 44
+    yFrequency: 0.12
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Mountains
+    nestLevel: 0
+    block: {fileID: 11400000, guid: e2f868cad96c5ce45b96cd77d26f82ec, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 44
+    boundingTopY: 125
+    maxProtrusion: 0
+    noiseAmplitude: 110
+    yFrequency: 0.07
+    xFrequency: 0.45
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Dirt Layer
+    nestLevel: 0
+    block: {fileID: 11400000, guid: 02dcc4daa6f96bc41ac6c1981d30a4ec, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 40
+    boundingTopY: 90
+    maxProtrusion: 0
+    noiseAmplitude: 44
+    yFrequency: 0.12
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Grass Layer
+    nestLevel: 0
+    block: {fileID: 11400000, guid: a29e74c2348db4447bb9b4e95470f481, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 45
+    boundingTopY: 95
+    maxProtrusion: 0
+    noiseAmplitude: 44
+    yFrequency: 0.12
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Surface Caves
+    nestLevel: 0
+    block: {fileID: 0}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 44
+    boundingTopY: 110
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.35
+    xFrequency: 0.14
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Beaches & Seafloor
+    nestLevel: 0
+    block: {fileID: 11400000, guid: d9c7d1da4dd78314481e1775b79423c1, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 30
+    boundingTopY: 63
+    maxProtrusion: 0
+    noiseAmplitude: 45
+    yFrequency: 0.2
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Ocean (Sea Level 62)
+    nestLevel: 0
+    block: {fileID: 11400000, guid: 13f114109cf50274e872ed8814e0d7d3, type: 2}
+    overrideExisting: 0
+    useSpike: 1
+    boundingBottomY: 30
+    boundingTopY: 62
+    maxProtrusion: 0
+    noiseAmplitude: 200
+    yFrequency: 0.1
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Cheese Caves
+    nestLevel: 0
+    block: {fileID: 0}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 6
+    boundingTopY: 43
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.35
+    xFrequency: 0.25
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Noodle Caves
+    nestLevel: 0
+    block: {fileID: 0}
+    overrideExisting: 1
+    useSpike: 0
+    boundingBottomY: 6
+    boundingTopY: 43
+    maxProtrusion: 0
+    noiseAmplitude: 10
+    yFrequency: 0.65
+    xFrequency: 0.15
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
+  - featureName: Bedrock Floor
+    nestLevel: 0
+    block: {fileID: 11400000, guid: a69f6c78119caf345a70d08ee1c26049, type: 2}
+    overrideExisting: 1
+    useSpike: 1
+    boundingBottomY: 0
+    boundingTopY: 4
+    maxProtrusion: 0
+    noiseAmplitude: 4
+    yFrequency: 1
+    xFrequency: 1
+    blendDistance: 0
+    blendFrequency: 0.2
+    blendBias: 0.5
